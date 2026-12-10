@@ -1,0 +1,65 @@
+name: Deploy RockShiny Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Stage static web assets (karaoke, songbook, docs)
+        run: |
+          mkdir -p dist-pages
+          cp -R karaoke dist-pages/karaoke
+          [ -f songbook.html ] && cp songbook.html dist-pages/songbook.html
+          [ -d songbook_files ] && cp -R songbook_files dist-pages/songbook_files
+          [ -d docs ] && cp -R docs dist-pages/docs
+          [ -f README.md ] && cp README.md dist-pages/README.md
+          cat <<'EOF' > dist-pages/index.html
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta http-equiv="refresh" content="0; url=./karaoke/">
+            <title>RockShiny</title>
+          </head>
+          <body style="background:#0b0e17;color:#eef0f6;font:16px system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0">
+            <p><a href="./karaoke/" style="color:#f5a524">RockShiny Karaoke (EN)</a> &middot; <a href="./karaoke/pt.html" style="color:#f5a524">RockShiny Karaok&ecirc; (PT-BR)</a></p>
+          </body>
+          </html>
+          EOF
+          touch dist-pages/.nojekyll
+          du -sh dist-pages
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
